@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-workshop: #171412;
+  --color-workshop-elevated: #221d1a;
+  --color-workshop-border: #332c27;
+  --color-cream: #faf7f2;
+  --color-sand: #efeae1;
+  --color-sand-deep: #dcd3c4;
+  --color-charcoal: #171412;
+  --color-charcoal-soft: #221d1a;
+  --color-burgundy: #8b1a1a;
+  --color-burgundy-hover: #731515;
+  --color-burgundy-soft: #f6eaea;
+  --color-crimson: #8b1a1a;
+  --color-bronze: #a3622a;
+  --color-bronze-light: #cf8c4a;
+  --color-whatsapp: #187d40;
+  --color-whatsapp-hover: #136433;
+  --color-ml-yellow: #ffe600;
+  --color-ink: #1e1916;
+  --color-muted: #5b5046;
+
+  --font-sans: var(--font-source-sans), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-barlow), var(--font-source-sans), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+  }
+
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-burgundy);
+    outline-offset: 2px;
+  }
+
+  button,
+  a,
+  select {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background-color: var(--color-burgundy);
+    color: #fff;
+  }
+}
+
+.font-display-tight {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
