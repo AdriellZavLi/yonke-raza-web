@@ -1,0 +1,44 @@
+name: Sincronizar catálogo desde Mercado Libre
+
+# En pausa mientras Mercado Libre aprueba la aplicación en DevCenter.
+# Cuando esté aprobada y agregues ML_CLIENT_ID / ML_CLIENT_SECRET / ML_REFRESH_TOKEN
+# en GitHub Secrets, descomenta el bloque `schedule` de abajo.
+on:
+  # schedule:
+  #   - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-mercadolibre:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Sincronizar publicaciones activas de Mercado Libre
+        env:
+          ML_USER_ID: ${{ vars.ML_USER_ID || '2668902757' }}
+          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+          ML_REFRESH_TOKEN: ${{ secrets.ML_REFRESH_TOKEN }}
+        run: node scripts/sync-mercadolibre.mjs
+
+      - name: Guardar cambios si hubo actualizaciones
+        run: |
+          if [ -n "$(git status --porcelain src/data/mercadolibre.generated.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src/data/mercadolibre.generated.json
+            git commit -m "chore(catalogo): sincronizar publicaciones de Mercado Libre"
+            git push
+          else
+            echo "Sin cambios nuevos en Mercado Libre."
+          fi
