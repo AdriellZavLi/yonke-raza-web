@@ -1,0 +1,41 @@
+name: Sincronizar vehículos en despiece desde Facebook
+
+on:
+  schedule:
+    # Cada 6 horas (UTC)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-facebook:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Sincronizar publicaciones con hashtag #EnDespiece
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          FB_DESPIECE_HASHTAG: ${{ vars.FB_DESPIECE_HASHTAG || '#EnDespiece' }}
+        run: node scripts/sync-facebook.mjs
+
+      - name: Guardar cambios si hubo actualizaciones
+        run: |
+          if [ -n "$(git status --porcelain src/data/vehicles.generated.json public/images/despiece)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src/data/vehicles.generated.json public/images/despiece
+            git commit -m "chore(despiece): sincronizar vehículos desde Facebook"
+            git push
+          else
+            echo "Sin cambios nuevos en vehículos en despiece."
+          fi

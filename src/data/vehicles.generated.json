@@ -1,0 +1,62 @@
+{
+  "syncedAt": "2027-01-01T01:36:40.045Z",
+  "hashtag": "#EnDespiece",
+  "vehicles": [
+    {
+      "slug": "ford-fiesta-566057",
+      "brand": "Ford",
+      "model": "Fiesta",
+      "yearsLabel": "Consultar año / versión",
+      "bodyStyle": "Unidad en patio",
+      "status": "Últimas piezas",
+      "summary": "¡ÚLTIMAS PIEZAS DE ESTE FORD FIESTA! ¿Tienes uno de estos vehículos? ¡Aprovecha, nos quedan pocas refacciones disponibles!. Si necesitas algún componente para repararlo o...",
+      "availableSystems": [
+        "Motor y transmisión",
+        "Suspensión, dirección y frenos",
+        "Eléctrico y electrónico",
+        "Carrocería",
+        "Iluminación",
+        "Interiores y accesorios"
+      ],
+      "highlightNote": "Publicación sincronizada desde Facebook. Confirma existencia y precio por WhatsApp.",
+      "image": "/images/despiece/post-122107605573566057-1.jpg",
+      "imageAlt": "Ford Fiesta en despiece — Yonke Raza Torreón",
+      "source": "facebook",
+      "sourceUrl": "https://www.facebook.com/1399078959961851/posts/122107605573566057",
+      "publishedAt": "2026-12-08T15:30:25+0000",
+      "galleryImages": [
+        "/images/despiece/post-122107605573566057-1.jpg",
+        "/images/despiece/post-122107605573566057-2.jpg",
+        "/images/despiece/post-122107605573566057-3.jpg"
+      ]
+    },
+    {
+      "slug": "chrysler-dodge-voyager-2003-motor-3-3l-v6-566057",
+      "brand": "Chrysler / Dodge",
+      "model": "Voyager 2003 (Motor 3.3L V6)",
+      "yearsLabel": "Modelo 2003",
+      "bodyStyle": "Minivan",
+      "status": "En despiece",
+      "summary": "REFACCIONES CHRYSLER VOYAGER 2003 (MOTOR 3.3L V6) – VENTA POR PARTES (Compatible con Dodge Caravan y Town & Country de años similares) ¿Buscas alguna pieza en específico? ¡Aquí...",
+      "availableSystems": [
+        "Motor y transmisión",
+        "Suspensión, dirección y frenos",
+        "Eléctrico y electrónico",
+        "Carrocería",
+        "Iluminación",
+        "Interiores y accesorios"
+      ],
+      "highlightNote": "Publicación sincronizada desde Facebook. Confirma existencia y precio por WhatsApp.",
+      "image": "/images/despiece/post-122106766461566057-1.jpg",
+      "imageAlt": "Chrysler / Dodge Voyager 2003 (Motor 3.3L V6) en despiece — Yonke Raza Torreón",
+      "source": "facebook",
+      "sourceUrl": "https://www.facebook.com/1399078959961851/posts/122106766461566057",
+      "publishedAt": "2026-12-07T18:42:39+0000",
+      "galleryImages": [
+        "/images/despiece/post-122106766461566057-1.jpg",
+        "/images/despiece/post-122106766461566057-2.jpg",
+        "/images/despiece/post-122106766461566057-3.jpg"
+      ]
+    }
+  ]
+}
