@@ -18,6 +18,10 @@ import {
 } from "lucide-react";
 import { scoreCatalogProduct } from "@/lib/fuzzy-search";
 import { buildSimpleWhatsAppUrl } from "@/lib/quote-channel";
+import {
+  MERCADOLIBRE_ALLOWED_HOSTS,
+  getSafeExternalUrl,
+} from "@/lib/safe-url";
 import type { CatalogProduct } from "@/types/catalog";
 
 interface CatalogExplorerProps {
@@ -679,6 +683,13 @@ export function CatalogExplorer({
                     item.sku ? ` (${item.sku})` : ""
                   }. ¿Me confirman disponibilidad, precio y compatibilidad?`,
                 );
+                const safeSourceUrl =
+                  item.source === "mercadolibre"
+                    ? getSafeExternalUrl(
+                        item.sourceUrl,
+                        MERCADOLIBRE_ALLOWED_HOSTS,
+                      )
+                    : undefined;
                 return (
                   <article
                     key={item.id}
@@ -734,9 +745,9 @@ export function CatalogExplorer({
                       )}
 
                       <div className="mt-4 flex flex-col gap-2">
-                        {item.source === "mercadolibre" && item.sourceUrl ? (
+                        {safeSourceUrl ? (
                           <a
-                            href={item.sourceUrl}
+                            href={safeSourceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-ml-yellow px-3 py-2 text-xs font-bold text-workshop transition-opacity duration-150 hover:opacity-90"
@@ -771,6 +782,13 @@ export function CatalogExplorer({
                     item.sku ? ` (${item.sku})` : ""
                   }. ¿Me confirman disponibilidad, precio y compatibilidad?`,
                 );
+                const safeSourceUrl =
+                  item.source === "mercadolibre"
+                    ? getSafeExternalUrl(
+                        item.sourceUrl,
+                        MERCADOLIBRE_ALLOWED_HOSTS,
+                      )
+                    : undefined;
                 return (
                   <article
                     key={item.id}
@@ -825,9 +843,9 @@ export function CatalogExplorer({
                         <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                         WhatsApp
                       </a>
-                      {item.source === "mercadolibre" && item.sourceUrl && (
+                      {safeSourceUrl && (
                         <a
-                          href={item.sourceUrl}
+                          href={safeSourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex min-h-[38px] w-full items-center justify-center gap-1 rounded-lg bg-ml-yellow px-3 py-1.5 text-xs font-bold text-workshop hover:opacity-90"
