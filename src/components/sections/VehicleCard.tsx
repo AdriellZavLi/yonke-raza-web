@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ExternalLink, MessageCircle } from "lucide-react";
 import { buildSimpleWhatsAppUrl } from "@/lib/quote-channel";
+import { FACEBOOK_ALLOWED_HOSTS, getSafeExternalUrl } from "@/lib/safe-url";
 import type { YardVehicle } from "@/types/catalog";
 
 interface VehicleCardProps {
@@ -32,6 +33,10 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
 
   const waUrl = buildSimpleWhatsAppUrl(
     `Hola Yonke Raza, vi el ${vehicle.brand} ${vehicle.model} en despiece. ¿Qué piezas tienen disponibles?`,
+  );
+  const safeSourceUrl = getSafeExternalUrl(
+    vehicle.sourceUrl,
+    FACEBOOK_ALLOWED_HOSTS,
   );
 
   const showPrev = () =>
@@ -124,9 +129,9 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
           </a>
         </div>
 
-        {vehicle.sourceUrl && (
+        {safeSourceUrl && (
           <a
-            href={vehicle.sourceUrl}
+            href={safeSourceUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-3 inline-flex items-center justify-center gap-1 text-xs font-medium text-muted hover:text-workshop hover:underline"

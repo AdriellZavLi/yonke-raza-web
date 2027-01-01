@@ -6,6 +6,25 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 const OUTPUT_JSON = path.join(ROOT_DIR, "src", "data", "mercadolibre.generated.json");
+const API_FETCH_TIMEOUT_MS = 15_000;
+const ALLOWED_ML_LINK_HOSTS = ["mercadolibre.com.mx", "mercadolibre.com"];
+const ALLOWED_ML_IMAGE_HOSTS = ["mlstatic.com"];
+
+function sanitizeHttpsUrl(raw, allowedHostSuffixes) {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:") return undefined;
+    if (parsed.username || parsed.password) return undefined;
+    const host = parsed.hostname.toLowerCase();
+    const allowed = allowedHostSuffixes.some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+    );
+    return allowed ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const BRAND_PATTERNS = [
   { label: "RAM", aliases: ["ram"] },
@@ -130,9 +149,12 @@ function mapMercadoLibreItem(raw) {
     raw.pictures?.[0]?.url ||
     raw.thumbnail ||
     "";
-  const image = String(rawThumb)
+  const candidateImage = String(rawThumb)
     .replace(/^http:\/\//i, "https://")
-    .replace(/-I\.jpg$/i, "-O.jpg") || "/images/banner-carroceria.jpeg";
+    .replace(/-I\.jpg$/i, "-O.jpg");
+  const image =
+    sanitizeHttpsUrl(candidateImage, ALLOWED_ML_IMAGE_HOSTS) ??
+    "/images/banner-carroceria.jpeg";
 
   const condition = raw.condition === "new" ? "Nueva" : "Usada";
   const sku = String(raw.id ?? "").trim();
@@ -144,7 +166,7 @@ function mapMercadoLibreItem(raw) {
     currency: "MXN",
     condition,
     source: "mercadolibre",
-    sourceUrl: typeof raw.permalink === "string" ? raw.permalink : undefined,
+    sourceUrl: sanitizeHttpsUrl(raw.permalink, ALLOWED_ML_LINK_HOSTS),
     sku,
     image,
     imageAlt: title,
@@ -201,6 +223,7 @@ async function resolveAccessToken() {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
+      signal: AbortSignal.timeout(API_FETCH_TIMEOUT_MS),
     });
     const data = await res.json();
     if (!res.ok || !data.access_token) {
@@ -241,6 +264,30 @@ async function runSelfTest() {
   if (!mapped[0].years.includes(2015)) throw new Error("No expandió rango 14-16");
   if (!mapped[1].brands.includes("Chevrolet")) throw new Error("No detectó Chevrolet desde Chevy");
   if (!mapped[1].years.includes(2003)) throw new Error("No expandió rango 02-04");
+
+  const untrustedItem = mapMercadoLibreItem({
+    id: "MLM0000000001",
+    title: "Faro Nissan Versa 2020",
+    price: 900,
+    condition: "used",
+    permalink: "javascript:alert(1)",
+    thumbnail: "https://evil.example/fake.jpg",
+  });
+  if (untrustedItem.sourceUrl !== undefined) {
+    throw new Error(`permalink inseguro no fue bloqueado: ${untrustedItem.sourceUrl}`);
+  }
+  if (untrustedItem.image !== "/images/banner-carroceria.jpeg") {
+    throw new Error(`thumbnail inseguro no cayó al fallback: ${untrustedItem.image}`);
+  }
+
+  const untrustedHostItem = mapMercadoLibreItem({
+    id: "MLM0000000002",
+    title: "Faro Nissan Versa 2020",
+    permalink: "https://evil.example/x",
+  });
+  if (untrustedHostItem.sourceUrl !== undefined) {
+    throw new Error(`dominio externo no fue bloqueado: ${untrustedHostItem.sourceUrl}`);
+  }
 }
 
 async function main() {
@@ -275,7 +322,10 @@ async function main() {
 
   while (true) {
     const searchUrl = `https://api.mercadolibre.com/users/${encodeURIComponent(sellerId)}/items/search?status=active&limit=${limit}&offset=${offset}`;
-    const res = await fetch(searchUrl, { headers });
+    const res = await fetch(searchUrl, {
+      headers,
+      signal: AbortSignal.timeout(API_FETCH_TIMEOUT_MS),
+    });
     const data = await res.json();
     if (!res.ok) {
       throw new Error(`Error listando publicaciones ML (HTTP ${res.status}): ${data.message ?? data.error ?? "error"}`);
@@ -293,7 +343,10 @@ async function main() {
   for (let i = 0; i < allIds.length; i += 20) {
     const chunk = allIds.slice(i, i + 20);
     const detailsUrl = `https://api.mercadolibre.com/items?ids=${chunk.join(",")}&attributes=id,title,price,condition,permalink,pictures,thumbnail,available_quantity`;
-    const res = await fetch(detailsUrl, { headers });
+    const res = await fetch(detailsUrl, {
+      headers,
+      signal: AbortSignal.timeout(API_FETCH_TIMEOUT_MS),
+    });
     const rows = await res.json();
     if (!res.ok || !Array.isArray(rows)) {
       console.warn(`Advertencia: lote ${i / 20 + 1} devolvió HTTP ${res.status}`);
@@ -317,6 +370,9 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("Fallo en sync-mercadolibre:", error);
+  console.error(
+    "Fallo en sync-mercadolibre:",
+    error instanceof Error ? error.message : String(error),
+  );
   process.exitCode = 1;
 });
