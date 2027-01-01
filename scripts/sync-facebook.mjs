@@ -9,6 +9,33 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const OUTPUT_JSON = path.join(ROOT_DIR, "src", "data", "vehicles.generated.json");
 const IMAGES_DIR = path.join(ROOT_DIR, "public", "images", "despiece");
 const FALLBACK_IMAGE = "/images/banner-carroceria.jpeg";
+const API_FETCH_TIMEOUT_MS = 15_000;
+const IMAGE_FETCH_TIMEOUT_MS = 15_000;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_FB_IMAGE_HOSTS = ["fbcdn.net", "fbsbx.com"];
+const ALLOWED_FB_LINK_HOSTS = ["facebook.com"];
+const ALLOWED_IMAGE_MIME_TO_EXT = new Map([
+  ["image/jpeg", ".jpg"],
+  ["image/jpg", ".jpg"],
+  ["image/png", ".png"],
+  ["image/webp", ".webp"],
+]);
+
+function sanitizeHttpsUrl(raw, allowedHostSuffixes) {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:") return undefined;
+    if (parsed.username || parsed.password) return undefined;
+    const host = parsed.hostname.toLowerCase();
+    const allowed = allowedHostSuffixes.some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+    );
+    return allowed ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const KNOWN_BRANDS = [
   { label: "Chrysler / Dodge", patterns: ["chrysler", "dodge", "voyager", "town & country", "caravan", "journey", "avenger", "neon"] },
@@ -227,19 +254,20 @@ function buildSummary(message) {
 
 function collectImageUrls(post) {
   const urls = new Set();
-  if (typeof post.full_picture === "string" && post.full_picture.startsWith("http")) {
-    urls.add(post.full_picture);
+  const fullPicture = sanitizeHttpsUrl(post.full_picture, ALLOWED_FB_IMAGE_HOSTS);
+  if (fullPicture) {
+    urls.add(fullPicture);
   }
   const attachments = post.attachments?.data ?? [];
   for (const att of attachments) {
-    const mediaSrc = att?.media?.image?.src;
-    if (typeof mediaSrc === "string" && mediaSrc.startsWith("http")) {
+    const mediaSrc = sanitizeHttpsUrl(att?.media?.image?.src, ALLOWED_FB_IMAGE_HOSTS);
+    if (mediaSrc) {
       urls.add(mediaSrc);
     }
     const subItems = att?.subattachments?.data ?? [];
     for (const sub of subItems) {
-      const subSrc = sub?.media?.image?.src;
-      if (typeof subSrc === "string" && subSrc.startsWith("http")) {
+      const subSrc = sanitizeHttpsUrl(sub?.media?.image?.src, ALLOWED_FB_IMAGE_HOSTS);
+      if (subSrc) {
         urls.add(subSrc);
       }
     }
@@ -265,9 +293,7 @@ function parsePostToVehicle(post, imagePaths) {
   const canonicalSourceUrl =
     ownerId && /^\d+$/.test(ownerId) && /^\d+$/.test(shortId)
       ? `https://www.facebook.com/${ownerId}/posts/${shortId}`
-      : typeof post.permalink_url === "string"
-        ? post.permalink_url
-        : undefined;
+      : sanitizeHttpsUrl(post.permalink_url, ALLOWED_FB_LINK_HOSTS);
   const slugBase = slugify(`${brand}-${model}`) || "vehiculo";
   const slug = `${slugBase}-${shortId.slice(-6)}`.replace(/[^a-z0-9-]/g, "");
 
@@ -290,24 +316,61 @@ function parsePostToVehicle(post, imagePaths) {
   };
 }
 
-function extensionFromContentType(contentType) {
-  if (!contentType) return ".jpg";
-  if (contentType.includes("png")) return ".png";
-  if (contentType.includes("webp")) return ".webp";
-  return ".jpg";
-}
-
 async function fetchImageBuffer(url) {
-  const response = await fetch(url);
+  const safeUrl = sanitizeHttpsUrl(url, ALLOWED_FB_IMAGE_HOSTS);
+  if (!safeUrl) {
+    throw new Error("URL de imagen fuera de los dominios permitidos de Meta");
+  }
+
+  const response = await fetch(safeUrl, {
+    redirect: "error",
+    signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
+  });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} al descargar imagen`);
   }
-  const contentType = response.headers.get("content-type") ?? "";
-  if (!contentType.startsWith("image/")) {
-    throw new Error(`Contenido no válido (${contentType})`);
+
+  const mimeType = (response.headers.get("content-type") ?? "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  const ext = ALLOWED_IMAGE_MIME_TO_EXT.get(mimeType);
+  if (!ext) {
+    throw new Error(`Contenido no válido (${mimeType || "sin tipo"})`);
   }
-  const ext = extensionFromContentType(contentType);
-  const buffer = Buffer.from(await response.arrayBuffer());
+
+  const contentLengthHeader = response.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredBytes = Number(contentLengthHeader);
+    if (Number.isFinite(declaredBytes) && declaredBytes > MAX_IMAGE_BYTES) {
+      throw new Error(`Imagen excede límite de ${MAX_IMAGE_BYTES} bytes`);
+    }
+  }
+
+  let buffer;
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_IMAGE_BYTES) {
+        await reader.cancel();
+        throw new Error(`Imagen excede límite de ${MAX_IMAGE_BYTES} bytes`);
+      }
+      chunks.push(Buffer.from(value));
+    }
+    buffer = Buffer.concat(chunks);
+  } else {
+    const arrayBuffer = await response.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
+      throw new Error(`Imagen excede límite de ${MAX_IMAGE_BYTES} bytes`);
+    }
+    buffer = Buffer.from(arrayBuffer);
+  }
+
   const hash = createHash("sha256").update(buffer).digest("hex");
   return { buffer, ext, hash };
 }
@@ -346,6 +409,43 @@ async function runSelfTest() {
   if (parsed.sourceUrl !== "https://www.facebook.com/1399078959961851/posts/987654321") {
     throw new Error(`sourceUrl inesperado: ${parsed.sourceUrl}`);
   }
+
+  const filteredUrls = collectImageUrls({
+    full_picture: "https://scontent.fntr6-2.fna.fbcdn.net/v/t39/fiesta.jpg",
+    attachments: {
+      data: [
+        { media: { image: { src: "http://169.254.169.254/latest/meta-data/" } } },
+        { media: { image: { src: "https://evil.example/fiesta.jpg" } } },
+      ],
+    },
+  });
+  if (filteredUrls.length !== 1 || filteredUrls[0] !== "https://scontent.fntr6-2.fna.fbcdn.net/v/t39/fiesta.jpg") {
+    throw new Error(`collectImageUrls no filtró correctamente: ${JSON.stringify(filteredUrls)}`);
+  }
+
+  const unsafeFallback = parsePostToVehicle(
+    {
+      id: "invalid",
+      message: "Ford Fiesta #EnDespiece",
+      permalink_url: "javascript:alert(1)",
+    },
+    ["/images/despiece/sample.jpg"],
+  );
+  if (unsafeFallback.sourceUrl !== undefined) {
+    throw new Error(`sourceUrl inseguro no fue bloqueado: ${unsafeFallback.sourceUrl}`);
+  }
+
+  const safeFallback = parsePostToVehicle(
+    {
+      id: "invalid",
+      message: "Ford Fiesta #EnDespiece",
+      permalink_url: "https://www.facebook.com/yonkeraza/posts/987654321",
+    },
+    ["/images/despiece/sample.jpg"],
+  );
+  if (safeFallback.sourceUrl !== "https://www.facebook.com/yonkeraza/posts/987654321") {
+    throw new Error(`sourceUrl válido de Facebook fue rechazado: ${safeFallback.sourceUrl}`);
+  }
 }
 
 async function main() {
@@ -378,6 +478,7 @@ async function main() {
     return;
   }
 
+  const apiHeaders = { Authorization: `Bearer ${accessToken}` };
   const fields =
     "id,message,created_time,permalink_url,full_picture,attachments{media_type,media,subattachments{media}}";
   const url = new URL(
@@ -385,10 +486,12 @@ async function main() {
   );
   url.searchParams.set("fields", fields);
   url.searchParams.set("limit", String(Number.isFinite(postLimit) ? postLimit : 50));
-  url.searchParams.set("access_token", accessToken);
 
   console.log(`Consultando publicaciones de la página ${pageId} (${graphVersion})...`);
-  const response = await fetch(url);
+  const response = await fetch(url, {
+    headers: apiHeaders,
+    signal: AbortSignal.timeout(API_FETCH_TIMEOUT_MS),
+  });
   const payload = await response.json();
 
   if (!response.ok || payload.error) {
@@ -404,8 +507,10 @@ async function main() {
         );
         metaUrl.searchParams.set("metadata", "1");
         metaUrl.searchParams.set("fields", "id,name");
-        metaUrl.searchParams.set("access_token", accessToken);
-        const metaRes = await fetch(metaUrl);
+        const metaRes = await fetch(metaUrl, {
+          headers: apiHeaders,
+          signal: AbortSignal.timeout(API_FETCH_TIMEOUT_MS),
+        });
         const metaData = await metaRes.json();
         const nodeType = metaData?.metadata?.type;
         if (nodeType) {
@@ -427,8 +532,10 @@ async function main() {
           `https://graph.facebook.com/${graphVersion}/me/accounts`,
         );
         accountsUrl.searchParams.set("fields", "id,name");
-        accountsUrl.searchParams.set("access_token", accessToken);
-        const accountsRes = await fetch(accountsUrl);
+        const accountsRes = await fetch(accountsUrl, {
+          headers: apiHeaders,
+          signal: AbortSignal.timeout(API_FETCH_TIMEOUT_MS),
+        });
         const accountsData = await accountsRes.json();
         const pages = Array.isArray(accountsData?.data) ? accountsData.data : [];
         if (pages.length > 0) {
@@ -499,6 +606,9 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("Fallo inesperado en sync-facebook:", error);
+  console.error(
+    "Fallo inesperado en sync-facebook:",
+    error instanceof Error ? error.message : String(error),
+  );
   process.exitCode = 1;
 });
