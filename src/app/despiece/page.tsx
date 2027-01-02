@@ -9,6 +9,15 @@ export const metadata: Metadata = {
   title: "Vehículos en despiece",
   description:
     "Unidades en despiece en el patio de Yonke Raza, Torreón, Coahuila. Consulta fotos reales y pregunta por piezas disponibles.",
+  alternates: {
+    canonical: "/despiece/",
+  },
+  openGraph: {
+    title: "Vehículos en despiece | Yonke Raza",
+    description:
+      "Unidades en despiece en el patio de Yonke Raza, Torreón, Coahuila. Consulta fotos reales y pregunta por piezas disponibles.",
+    url: "/despiece/",
+  },
 };
 
 export default function DespiecePage() {

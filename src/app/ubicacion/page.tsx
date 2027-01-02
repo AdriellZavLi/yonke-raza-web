@@ -9,6 +9,15 @@ export const metadata: Metadata = {
   title: "Ubicación y contacto",
   description:
     "Carretera a la Unión #24, Col. Nueva Laguna Norte, Torreón, Coahuila. Horarios, teléfono 871 157 0176, mapa, Mercado Libre y redes.",
+  alternates: {
+    canonical: "/ubicacion/",
+  },
+  openGraph: {
+    title: "Ubicación y contacto | Yonke Raza",
+    description:
+      "Carretera a la Unión #24, Col. Nueva Laguna Norte, Torreón, Coahuila. Horarios, teléfono 871 157 0176, mapa, Mercado Libre y redes.",
+    url: "/ubicacion/",
+  },
 };
 
 export default function UbicacionPage() {

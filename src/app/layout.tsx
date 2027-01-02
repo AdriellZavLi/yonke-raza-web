@@ -21,6 +21,9 @@ const sourceSans = Source_Sans_3({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical: "/",
+  },
   title: {
     default: "Yonke Raza | Autopartes nuevas y usadas en Torreón",
     template: "%s | Yonke Raza",
@@ -55,6 +58,13 @@ export const metadata: Metadata = {
       },
     ],
   },
+  twitter: {
+    card: "summary_large_image",
+    title: "Yonke Raza | Autopartes nuevas y usadas en Torreón",
+    description:
+      "Refacciones revisadas para autos y camionetas en Torreón. WhatsApp 871 157 0176, Mercado Libre y envíos por paquetería a todo México.",
+    images: ["/images/banner-principal.jpeg"],
+  },
   icons: {
     icon: "/images/logo-yonke-raza.jpeg",
     apple: "/images/logo-yonke-raza.jpeg",
@@ -87,6 +97,20 @@ export default function RootLayout({
       "@type": "GeoCoordinates",
       latitude: 25.5865168,
       longitude: -103.4161713,
+    },
+    hasMap: businessInfo.links.googleMaps,
+    areaServed: [
+      { "@type": "City", name: "Torreón" },
+      { "@type": "City", name: "Gómez Palacio" },
+      { "@type": "City", name: "Lerdo" },
+      { "@type": "Country", name: "México" },
+    ],
+    contactPoint: {
+      "@type": "ContactPoint",
+      telephone: businessInfo.phoneTel,
+      contactType: "customer service",
+      areaServed: "MX",
+      availableLanguage: "es",
     },
     openingHoursSpecification: [
       {

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { catalogService } from "@/lib/catalog-service";
@@ -8,10 +9,29 @@ import { VehicleCard } from "@/components/sections/VehicleCard";
 import { MercadoLibreBanner } from "@/components/sections/MercadoLibreBanner";
 import { FaqAccordion } from "@/components/sections/FaqAccordion";
 
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
+
 export default function HomePage() {
   const business = catalogService.getBusinessInfo();
   const vehicles = catalogService.getVehicles().slice(0, 3);
   const faqs = catalogService.getFaqs();
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
+  };
 
   const whatsappHeroUrl = buildSimpleWhatsAppUrl(
     "Hola Yonke Raza, quiero cotizar una autoparte.",
@@ -243,6 +263,12 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(faqJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
     </>
   );
 }
