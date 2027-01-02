@@ -8,6 +8,15 @@ export const metadata: Metadata = {
   title: "Cotizar autoparte",
   description:
     "Prepara tu mensaje de cotización con marca, modelo, año y pieza para enviarlo por WhatsApp a Yonke Raza en Torreón.",
+  alternates: {
+    canonical: "/cotizar/",
+  },
+  openGraph: {
+    title: "Cotizar autoparte | Yonke Raza",
+    description:
+      "Prepara tu mensaje de cotización con marca, modelo, año y pieza para enviarlo por WhatsApp a Yonke Raza en Torreón.",
+    url: "/cotizar/",
+  },
 };
 
 export default function CotizarPage() {
